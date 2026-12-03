@@ -384,9 +384,18 @@ function sheetMatch(mid){
     if (S.readOnly) return;
     closeSheet();
     try {
-      if (mid) await retry(()=>S.db.doc("matchs/"+mid).update({nom:nom.value.trim(), date:date.value}));
-      else {
-        const ref = await retry(()=>S.db.collection("matchs").add({nom:nom.value.trim(), date:date.value, cree:Date.now()}));
+      const n = nom.value.trim(), d = date.value;
+      if (mid) {
+        await retry(()=>S.db.doc("matchs/"+mid).update({nom:n, date:d}));
+        // garde le même match à jour côté « demandes de places »
+        try { await S.db.doc("places_matchs/"+mid).set({nom:n, date:d}, {merge:true}); } catch(e){ console.warn("places_matchs", e); }
+      } else {
+        // un seul match, même identifiant : buvette + demandes de places (ouvertes)
+        const ref = S.db.collection("matchs").doc();
+        const b = S.db.batch();
+        b.set(ref, {nom:n, date:d, cree:Date.now()});
+        b.set(S.db.doc("places_matchs/"+ref.id), {nom:n, date:d, heure:"", lieu:"", quota:0, ouvert:true, cree:Date.now()});
+        await retry(()=>b.commit());
         await setMatchActif(ref.id);
       }
       toast("Match enregistré");
@@ -395,7 +404,7 @@ function sheetMatch(mid){
   openSheet(el("div",{},
     el("h3",{}, mid?"Modifier le match":"Nouveau match / événement"),
     el("label",{class:"f"},"Nom"), nom, el("label",{class:"f"},"Date"), date,
-    el("p",{class:"muted",style:"font-size:13px"},"Les mouvements faits pendant qu'un match est « en cours » lui sont rattachés, pour le bilan."),
+    el("p",{class:"muted",style:"font-size:13px"},"Les mouvements faits pendant qu'un match est « en cours » lui sont rattachés, pour le bilan. Le match est aussi ajouté aux demandes de places (ouvertes)."),
     el("button",{class:"btn pri block",style:"margin-top:10px",onclick:save}, mid?"Enregistrer":"Créer et mettre en cours"),
     el("button",{class:"btn block",style:"margin-top:8px;background:none",onclick:closeSheet},"Annuler")
   ));

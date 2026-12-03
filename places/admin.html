@@ -245,8 +245,19 @@ function sheetMatch(id){
     const body = {nom, date:f.date.value, heure:f.heure.value, lieu:f.lieu.value.trim(), quota:parseInt(f.quota.value,10)||0};
     closeSheet();
     try {
-      if (id) await S.db.doc("places_matchs/"+id).update(body);
-      else { const ref = await S.db.collection("places_matchs").add({...body, ouvert:true, cree:Date.now()}); S.sel = ref.id; lsSet("places_sel", ref.id); }
+      if (id) {
+        await S.db.doc("places_matchs/"+id).update(body);
+        // garde le même match à jour côté buvette
+        try { await S.db.doc("matchs/"+id).set({nom:body.nom, date:body.date}, {merge:true}); } catch(e){ console.warn("matchs", e); }
+      } else {
+        // un seul match, même identifiant : demandes de places + buvette
+        const ref = S.db.collection("places_matchs").doc();
+        const b = S.db.batch();
+        b.set(ref, {...body, ouvert:true, cree:Date.now()});
+        b.set(S.db.doc("matchs/"+ref.id), {nom:body.nom, date:body.date, cree:Date.now()});
+        await b.commit();
+        S.sel = ref.id; lsSet("places_sel", ref.id);
+      }
       toast(id ? "Match modifié" : "Match créé, demandes ouvertes");
     } catch(e){ err(e); }
   };
