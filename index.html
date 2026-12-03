@@ -595,6 +595,9 @@ function vReglages(){
     tous.length ? tous.map(p => el("div",{class:"mv",style:p.archive?"opacity:.5":""},
       el("div",{class:"t"}, el("div",{style:"font-weight:600"}, p.nom, p.archive?" (retiré)":""), el("small",{}, [p.categorie,p.contenant,p.prixVente?eur(num(p.prixVente)):null, p.seuil?"alerte ≤ "+p.seuil:null].filter(Boolean).join(" · "))),
       el("button",{class:"btn sm",onclick:()=>sheetEditProduit(p.id)},"Modifier"))) : el("p",{class:"muted"},"Aucun produit.")));
+  out.append(el("div",{class:"card"},
+    el("div",{class:"row",style:"justify-content:space-between"}, el("h2",{},"Demandes de places"), el("a",{class:"btn sm pri",href:"places/admin.html",style:"text-decoration:none"},"Ouvrir")),
+    el("p",{class:"muted",style:"margin:6px 0 0;font-size:13px"},"Matchs ouverts aux demandes, acceptation / refus, QR code du formulaire.")));
   out.append(el("div",{class:"card"}, el("h2",{},"Accès"),
     el("p",{class:"muted",style:"margin:0;font-size:13px"},
       "Accès complet sur ce téléphone. Les changements apparaissent en direct sur tous les téléphones connectés."),

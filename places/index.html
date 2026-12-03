@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Demande de places – Hand Toulon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#0a1430">
+<meta name="robots" content="noindex">
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="../config.js"></script>
+<style>
+:root{
+  --bg:#0a1430; --card:#111f45; --ink:#f4efe1; --muted:#9ba7c6; --line:#22356a;
+  --accent:#d4af37; --accent-ink:#0a1430; --ok:#4cc38a; --warn:#f2b84b; --bad:#ff6b6b; --chip:#1a2b5a;
+  --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",Inter,sans-serif;letter-spacing:.01em;margin:0}
+.wrap{max-width:560px;margin:0 auto;padding:calc(16px + var(--safe-t)) 16px calc(32px + var(--safe-b))}
+header{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.logo{width:46px;height:46px;border-radius:12px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font:700 16px "Barlow Condensed","Arial Narrow",sans-serif;flex:none}
+header h1{font-size:28px;line-height:1;color:var(--accent)}
+header small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.card h2{font-size:22px;margin-bottom:4px}
+label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:14px 0 5px}
+label .req{color:var(--accent)}
+.inp{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:16px}
+.inp:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+.inp.bad{border-color:var(--bad)}
+.err{color:#ffb3bd;font-size:13px;margin-top:4px}
+.qty{display:flex;align-items:center;gap:10px}
+.qty input{flex:1;text-align:center;font:700 30px "Barlow Condensed","Arial Narrow",sans-serif;padding:6px}
+.step{width:52px;height:52px;border-radius:14px;border:0;background:var(--chip);font:700 26px/1 Inter;cursor:pointer;flex:none;touch-action:manipulation}
+.step.plus{background:var(--accent);color:var(--accent-ink)}
+.btn{border:0;border-radius:12px;padding:15px 16px;font-weight:600;cursor:pointer;background:var(--chip);width:100%;font-size:16px}
+.btn.pri{background:var(--accent);color:var(--accent-ink);margin-top:20px}
+.btn:disabled{opacity:.5}
+.muted{color:var(--muted)}
+.banner{border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:14px;background:var(--chip)}
+.banner.err{background:#3a1a24;color:#ffb3bd}
+.ok-ic{width:64px;height:64px;border-radius:50%;background:var(--ok);color:#06241a;display:grid;place-items:center;margin:4px auto 12px;font-size:34px;font-weight:700}
+.recap{margin:12px 0 0;padding:0;list-style:none}
+.recap li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.recap li:last-child{border-bottom:0}
+.recap li span:first-child{color:var(--muted)}
+.recap li span:last-child{text-align:right;font-weight:600}
+.mine{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.mine:last-child{border-bottom:0}
+.mine .t{flex:1;min-width:0}
+.mine small{display:block;color:var(--muted);font-size:13px}
+.st{font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.st.attente{background:#3d300c;color:#f2cf7a}.st.acceptee{background:#0f3a28;color:#7fe0b0}.st.refusee{background:#3a1a24;color:#ffb3bd}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">TMVH</div>
+    <div><h1>Demande de places</h1><small>Toulon Métropole Var Handball</small></div>
+  </header>
+  <div id="status" class="banner">Chargement…</div>
+  <main id="view"></main>
+</div>
+<script>
+(() => {
+"use strict";
+const $ = s => document.querySelector(s);
+const el = (tag, attrs={}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k,v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "value") e.value = v;
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k)));
+  return e;
+};
+function status(msg, kind){ const s=$("#status"); if(!msg){s.classList.add("hidden");return;} s.className="banner"+(kind?" "+kind:""); s.textContent=msg; }
+function lsGet(k){ try { return localStorage.getItem(k); } catch { return null; } }
+function lsSet(k,v){ try { localStorage.setItem(k,v); } catch {} }
+const MAX_PLACES = 10;
+const EQUIPES = ["École de hand","-9 ans","-11 ans","-13 ans","-15 ans","-18 ans","Seniors","Loisirs"];
+const STATUTS = {attente:"En attente", acceptee:"Acceptée", refusee:"Refusée"};
+const S = { db:null, uid:null, matchs:[], mes:[] };
+
+function dateMatch(m){
+  if (!m.date) return "";
+  const d = new Date(m.date+"T12:00:00");
+  let s = d.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
+  if (m.heure) s += " · "+m.heure.replace(":","h");
+  return s;
+}
+function telOk(t){ const d=t.replace(/[^\d+]/g,""); return /^(\+33|0033|0)[1-9]\d{8}$/.test(d) || /^\+\d{8,15}$/.test(d); }
+function telFmt(t){ const d=t.replace(/[^\d+]/g,""); return /^0\d{9}$/.test(d) ? d.replace(/(\d{2})(?=\d)/g,"$1 ") : d; }
+
+function render(){
+  if (S.merci) return;
+  const v = $("#view");
+  const draft = {};
+  v.querySelectorAll("form [id^=f-]").forEach(i => { draft[i.id] = i.value; });
+  const ouverts = S.matchs.filter(m => m.ouvert);
+  const nodes = [];
+  if (!ouverts.length) {
+    nodes.push(el("div",{class:"card",style:"text-align:center"},
+      el("h2",{},"Pas de match ouvert"),
+      el("p",{class:"muted",style:"margin:6px 0 0"},"Les demandes de places ne sont pas ouvertes pour le moment. Repasse un peu plus tard.")));
+  } else nodes.push(formulaire(ouverts));
+  if (S.mes.length) nodes.push(mesDemandes());
+  const foc = document.activeElement && document.activeElement.id;
+  v.replaceChildren(...nodes);
+  for (const [id,val] of Object.entries(draft)) { const i=document.getElementById(id); if (i && (i.tagName!=="SELECT" || [...i.options].some(o=>o.value===val))) i.value = val; }
+  if (foc && foc.startsWith("f-")) { const i=document.getElementById(foc); if (i) i.focus(); }
+}
+
+function formulaire(ouverts){
+  const prev = (()=>{ try { return JSON.parse(lsGet("places_moi")||"{}"); } catch { return {}; } })();
+  const wanted = new URLSearchParams(location.search).get("m");
+  const sel = el("select",{class:"inp",id:"f-match"},
+    ouverts.length>1 ? el("option",{value:""},"Choisis le match…") : null,
+    ouverts.map(m => el("option",{value:m.id, selected: m.id===wanted || ouverts.length===1}, m.nom + (m.date ? " – "+dateMatch(m) : ""))));
+  const nom = el("input",{class:"inp",id:"f-nom",autocomplete:"name",placeholder:"Prénom et nom",value:prev.nom||"",maxlength:"80"});
+  const club = el("input",{class:"inp",id:"f-club",autocomplete:"organization",placeholder:"ex : HBC La Seyne",value:prev.club||"",maxlength:"80"});
+  const equipe = el("input",{class:"inp",id:"f-equipe",list:"eqs",placeholder:"ex : -15 ans régional",value:prev.equipe||"",maxlength:"60"});
+  const dl = el("datalist",{id:"eqs"}, EQUIPES.map(e=>el("option",{value:e})));
+  const places = el("input",{class:"inp",id:"f-places",type:"number",inputmode:"numeric",min:"1",max:String(MAX_PLACES),value:"1"});
+  const tel = el("input",{class:"inp",id:"f-tel",type:"tel",autocomplete:"tel",inputmode:"tel",placeholder:"06 12 34 56 78",value:prev.tel||"",maxlength:"20"});
+  const setQ = n => { places.value = Math.max(1, Math.min(MAX_PLACES, n)); };
+  const errBox = el("div",{class:"err hidden"});
+  const btn = el("button",{class:"btn pri",type:"submit"},"Envoyer ma demande");
+
+  const form = el("form",{class:"card",novalidate:true},
+    el("h2",{},"Ta demande"),
+    el("p",{class:"muted",style:"margin:0;font-size:14px"},"Remplis le formulaire, le club te recontacte pour confirmer tes places."),
+    el("label",{for:"f-match"},"Match ",el("span",{class:"req"},"*")), sel,
+    el("label",{for:"f-nom"},"Nom du joueur ",el("span",{class:"req"},"*")), nom,
+    el("label",{for:"f-club"},"Club ",el("span",{class:"req"},"*")), club,
+    el("label",{for:"f-equipe"},"Équipe / niveau ",el("span",{class:"req"},"*")), equipe, dl,
+    el("label",{for:"f-places"},"Nombre de places ",el("span",{class:"req"},"*")),
+    el("div",{class:"qty"},
+      el("button",{class:"step",type:"button","aria-label":"Une place de moins",onclick:()=>setQ((+places.value||1)-1)},"−"),
+      places,
+      el("button",{class:"step plus",type:"button","aria-label":"Une place de plus",onclick:()=>setQ((+places.value||0)+1)},"+")),
+    el("label",{for:"f-tel"},"Téléphone ",el("span",{class:"req"},"*")), tel,
+    errBox, btn);
+
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    [sel,nom,club,equipe,places,tel].forEach(i=>i.classList.remove("bad"));
+    const d = { matchId:sel.value, nom:nom.value.trim(), club:club.value.trim(), equipe:equipe.value.trim(), places:parseInt(places.value,10), tel:tel.value.trim() };
+    const bad = [];
+    if (!d.matchId) bad.push([sel,"le match"]);
+    if (!d.nom) bad.push([nom,"le nom du joueur"]);
+    if (!d.club) bad.push([club,"le club"]);
+    if (!d.equipe) bad.push([equipe,"l'équipe / le niveau"]);
+    if (!(d.places>=1 && d.places<=MAX_PLACES)) bad.push([places,"un nombre de places entre 1 et "+MAX_PLACES]);
+    if (!telOk(d.tel)) bad.push([tel,"un numéro de téléphone valide"]);
+    if (bad.length) {
+      bad.forEach(([i])=>i.classList.add("bad"));
+      errBox.textContent = "Il manque : " + bad.map(b=>b[1]).join(", ") + ".";
+      errBox.classList.remove("hidden"); bad[0][0].focus(); return;
+    }
+    errBox.classList.add("hidden");
+    const m = S.matchs.find(x=>x.id===d.matchId);
+    btn.disabled = true; btn.textContent = "Envoi…";
+    try {
+      await S.db.collection("places_demandes").add({
+        matchId:d.matchId, matchNom:m ? m.nom : "", nom:d.nom, club:d.club, equipe:d.equipe,
+        places:d.places, tel:telFmt(d.tel), statut:"attente", cree:Date.now(), uid:S.uid
+      });
+      lsSet("places_moi", JSON.stringify({nom:d.nom, club:d.club, equipe:d.equipe, tel:d.tel}));
+      merci(d, m);
+    } catch(err) {
+      console.error(err);
+      btn.disabled = false; btn.textContent = "Envoyer ma demande";
+      errBox.textContent = err && err.code==="permission-denied"
+        ? "Les demandes pour ce match viennent d'être fermées."
+        : "L'envoi n'a pas marché. Vérifie ta connexion et réessaie.";
+      errBox.classList.remove("hidden");
+    }
+  });
+  return form;
+}
+
+function merci(d, m){
+  S.merci = true;
+  window.scrollTo(0,0);
+  $("#view").replaceChildren(el("div",{class:"card",style:"text-align:center"},
+    el("div",{class:"ok-ic"},"✓"),
+    el("h2",{},"Demande envoyée !"),
+    el("p",{class:"muted",style:"margin:6px 0 0"},"Le club te recontacte au "+telFmt(d.tel)+" pour confirmer."),
+    el("ul",{class:"recap",style:"text-align:left"},
+      el("li",{},el("span",{},"Match"),el("span",{},m?m.nom:"")),
+      el("li",{},el("span",{},"Joueur"),el("span",{},d.nom)),
+      el("li",{},el("span",{},"Club"),el("span",{},d.club)),
+      el("li",{},el("span",{},"Équipe"),el("span",{},d.equipe)),
+      el("li",{},el("span",{},"Places"),el("span",{},String(d.places)))),
+    el("button",{class:"btn",style:"margin-top:16px",onclick:()=>{ S.merci=false; render(); }},"Faire une autre demande")));
+}
+
+function mesDemandes(){
+  const list = [...S.mes].sort((a,b)=>b.cree-a.cree).slice(0,10);
+  return el("div",{class:"card"}, el("h2",{},"Mes demandes"),
+    list.map(r => el("div",{class:"mine"},
+      el("div",{class:"t"}, el("div",{style:"font-weight:600"}, r.matchNom || "Match"),
+        el("small",{}, r.nom+" · "+(r.statut==="acceptee" && r.placesAccordees ? r.placesAccordees : r.places)+" place"+(((r.statut==="acceptee"&&r.placesAccordees)||r.places)>1?"s":""))),
+      el("span",{class:"st "+r.statut}, STATUTS[r.statut]||r.statut))));
+}
+
+async function init(){
+  const cfg = window.FIREBASE_CONFIG;
+  if (!window.firebase || !cfg) { status("Configuration manquante.","err"); return; }
+  firebase.initializeApp(cfg);
+  const db = firebase.firestore();
+  let cred;
+  try { cred = await firebase.auth().signInAnonymously(); }
+  catch(e){ console.error(e); status("Connexion impossible. Vérifie ton réseau puis recharge la page.","err"); return; }
+  S.db = db; S.uid = cred.user.uid;
+  db.collection("places_matchs").where("ouvert","==",true).onSnapshot(snap => {
+    S.matchs = snap.docs.map(d=>({id:d.id, ...d.data()})).sort((a,b)=>(a.date||"").localeCompare(b.date||""));
+    status(null);
+    render();
+  }, e => { console.error(e); status("Impossible de charger les matchs. Recharge la page.","err"); });
+  db.collection("places_demandes").where("uid","==",S.uid).onSnapshot(snap => {
+    S.mes = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    render();
+  }, e => console.error(e));
+}
+init();
+})();
+</script>
+</body>
+</html>

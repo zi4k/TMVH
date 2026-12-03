@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Places – Gestion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#0a1430">
+<meta name="robots" content="noindex">
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="../config.js"></script>
+<style>
+:root{
+  --bg:#0a1430; --card:#111f45; --ink:#f4efe1; --muted:#9ba7c6; --line:#22356a;
+  --accent:#d4af37; --accent-ink:#0a1430; --ok:#4cc38a; --warn:#f2b84b; --bad:#ff6b6b; --chip:#1a2b5a;
+  --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Inter,system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+a{color:inherit}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",Inter,sans-serif;letter-spacing:.01em;margin:0}
+.wrap{max-width:720px;margin:0 auto;padding:calc(12px + var(--safe-t)) 14px calc(30px + var(--safe-b))}
+header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.logo{width:38px;height:38px;border-radius:10px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font:700 13px "Barlow Condensed","Arial Narrow",sans-serif;flex:none}
+header h1{font-size:24px;line-height:1;color:var(--accent)}
+header small{display:block;color:var(--muted);font-size:12px}
+header .sp{flex:1}
+.banner{border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:13px;background:var(--chip)}
+.banner.err{background:#3a1a24;color:#ffb3bd}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.card h2{font-size:20px}
+.row{display:flex;gap:8px;align-items:center}
+.between{justify-content:space-between}
+.btn{border:0;border-radius:10px;padding:10px 13px;font-weight:600;cursor:pointer;background:var(--chip);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.btn.pri{background:var(--accent);color:var(--accent-ink)}
+.btn.ok{background:#0f3a28;color:#7fe0b0}
+.btn.no{background:#3a1a24;color:#ffb3bd}
+.btn.sm{padding:7px 10px;font-size:13px}
+.btn.block{width:100%}
+label.f{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:10px 0 4px}
+.inp{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.chip{flex:none;border:0;background:var(--chip);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.chip.on{background:var(--accent);color:var(--accent-ink)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 0}
+.kpi{background:var(--bg);border-radius:10px;padding:8px}
+.kpi b{display:block;font:700 24px/1.1 "Barlow Condensed","Arial Narrow",sans-serif}
+.kpi span{font-size:10.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.dem{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}
+.dem .top{display:flex;gap:10px;align-items:flex-start}
+.dem .nb{font:700 30px/1 "Barlow Condensed","Arial Narrow",sans-serif;min-width:40px;text-align:center}
+.dem .nb small{display:block;font:600 10px Inter;color:var(--muted);text-transform:uppercase}
+.dem .t{flex:1;min-width:0}
+.dem .t b{font-size:16px}
+.dem .t small{display:block;color:var(--muted);font-size:13px}
+.dem .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.st{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.st.attente{background:#3d300c;color:#f2cf7a}.st.acceptee{background:#0f3a28;color:#7fe0b0}.st.refusee{background:#3a1a24;color:#ffb3bd}
+.mt{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.mt:last-child{border-bottom:0}
+.mt .t{flex:1;min-width:0}
+.mt small{display:block;color:var(--muted);font-size:12px}
+.sw{position:relative;width:46px;height:28px;border-radius:999px;border:0;background:var(--chip);cursor:pointer;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:.15s}
+.sw.on{background:var(--ok)} .sw.on::after{left:21px;background:#fff}
+.empty{text-align:center;color:var(--muted);padding:24px 10px}
+.muted{color:var(--muted)}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10;display:none;align-items:flex-end;justify-content:center}
+.sheet-bg.on{display:flex}
+.sheet{background:var(--card);width:100%;max-width:720px;border-radius:18px 18px 0 0;padding:16px 16px calc(18px + var(--safe-b));max-height:92vh;overflow:auto}
+.sheet h3{font-size:24px}
+.qr{background:#fff;border-radius:12px;padding:14px;width:min(280px,80vw);margin:12px auto;display:block}
+.qr svg{display:block;width:100%;height:auto}
+.toast{position:fixed;left:50%;bottom:calc(20px + var(--safe-b));transform:translateX(-50%);background:var(--accent);color:var(--accent-ink);font-weight:600;padding:10px 14px;border-radius:10px;font-size:14px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">TMVH</div>
+    <div class="sp"><h1>Places matchs</h1><small>Gestion des demandes</small></div>
+    <a class="btn sm" href="../">Buvette</a>
+  </header>
+  <div id="status" class="banner">Connexion…</div>
+  <main id="view"></main>
+</div>
+<div class="sheet-bg" id="sheetBg"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+(() => {
+"use strict";
+const $ = s => document.querySelector(s);
+const el = (tag, attrs={}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k,v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "value") e.value = v;
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k)));
+  return e;
+};
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("on"),2200); }
+function status(msg, kind){ const s=$("#status"); if(!msg){s.classList.add("hidden");return;} s.className="banner"+(kind?" "+kind:""); s.textContent=msg; }
+function lsGet(k){ try { return localStorage.getItem(k); } catch { return null; } }
+function lsSet(k,v){ try { localStorage.setItem(k,v); } catch {} }
+function openSheet(c){ $("#sheet").replaceChildren(c); $("#sheetBg").classList.add("on"); const f=$("#sheet").querySelector("[autofocus]"); if(f) setTimeout(()=>f.focus(),60); }
+function closeSheet(){ $("#sheetBg").classList.remove("on"); }
+$("#sheetBg").addEventListener("click", e => { if (e.target.id==="sheetBg") closeSheet(); });
+function err(e){ console.error(e); toast(e && e.code==="permission-denied" ? "Action refusée : vérifie les règles Firebase." : "Échec, réessaie."); }
+
+const STATUTS = {attente:"En attente", acceptee:"Acceptée", refusee:"Refusée"};
+const S = { db:null, matchs:[], dem:[], sel:lsGet("places_sel")||"", filtre:"tout" };
+const formUrl = mid => new URL("./" + (mid ? "?m="+mid : ""), location.href).href.replace(/\/\?/,"/?");
+const dFr = m => m.date ? new Date(m.date+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"}) + (m.heure ? " "+m.heure.replace(":","h") : "") : "";
+const accordees = r => r.statut==="acceptee" ? (r.placesAccordees || r.places) : 0;
+const plur = (n,w) => n+" "+w+(n>1?"s":"");
+const telHref = t => t.replace(/[^\d+]/g,"");
+
+const auj = () => new Date().toISOString().slice(0,10);
+// à venir d'abord (du plus proche au plus lointain), puis les passés (du plus récent au plus ancien)
+function matchsTries(){ const t=auj(); return [...S.matchs].sort((a,b)=>{ const pa=(a.date||"9")<t, pb=(b.date||"9")<t; if(pa!==pb) return pa?1:-1; return pa ? (b.date||"").localeCompare(a.date||"") : (a.date||"9").localeCompare(b.date||"9"); }); }
+function selMatch(){
+  let m = S.matchs.find(x=>x.id===S.sel);
+  if (!m) { const ms = matchsTries(); m = ms.find(x=>x.ouvert) || ms[0] || null; S.sel = m ? m.id : ""; }
+  return m;
+}
+
+let rT=null; function scheduleRender(){ clearTimeout(rT); rT=setTimeout(render,30); }
+function render(){
+  if ($("#sheetBg").classList.contains("on") && $("#sheet").dataset.keep) return;
+  const v = $("#view");
+  const m = selMatch();
+  const nodes = [];
+  // matchs
+  const ms = matchsTries();
+  nodes.push(el("div",{class:"card"},
+    el("div",{class:"row between"}, el("h2",{},"Matchs"),
+      el("div",{class:"row"}, el("button",{class:"btn sm",onclick:()=>sheetQR(null)},"QR code"), el("button",{class:"btn sm pri",onclick:()=>sheetMatch(null)},"+ Match"))),
+    ms.length ? el("div",{class:"chips",style:"margin-top:10px"}, ms.map(x => el("button",{class:"chip"+(m&&x.id===m.id?" on":""),onclick:()=>{S.sel=x.id; lsSet("places_sel",x.id); render();}},
+      (x.ouvert?"● ":"")+x.nom))) : el("p",{class:"muted",style:"margin:8px 0 0"},"Crée le premier match, puis ouvre les demandes.")));
+  if (m) nodes.push(blocMatch(m));
+  v.replaceChildren(...nodes);
+}
+
+function blocMatch(m){
+  const all = S.dem.filter(r=>r.matchId===m.id).sort((a,b)=>a.cree-b.cree);
+  const n = s => all.filter(r=>r.statut===s);
+  const demandees = all.filter(r=>r.statut!=="refusee").reduce((s,r)=>s+r.places,0);
+  const acc = all.reduce((s,r)=>s+accordees(r),0);
+  const quota = +m.quota || 0;
+  const out = el("div",{});
+  out.append(el("div",{class:"card"},
+    el("div",{class:"mt",style:"padding-top:0"},
+      el("div",{class:"t"}, el("h2",{},m.nom), el("small",{}, [dFr(m), m.lieu].filter(Boolean).join(" · ") || "Date à définir")),
+      el("div",{style:"text-align:center"}, el("button",{class:"sw"+(m.ouvert?" on":""),"aria-label":"Demandes ouvertes",onclick:()=>toggleOuvert(m)}), el("small",{class:"muted",style:"display:block;font-size:10px;margin-top:2px"}, m.ouvert?"Ouvert":"Fermé")),
+      el("button",{class:"btn sm",onclick:()=>sheetMatch(m.id)},"✎")),
+    el("div",{class:"kpis"},
+      el("div",{class:"kpi"}, el("b",{}, n("attente").length), el("span",{},"En attente")),
+      el("div",{class:"kpi"}, el("b",{}, demandees), el("span",{},"Places dem.")),
+      el("div",{class:"kpi"}, el("b",{style:"color:var(--ok)"}, acc), el("span",{},"Accordées")),
+      el("div",{class:"kpi"}, el("b",{style: quota && acc>quota ? "color:var(--bad)" : ""}, quota ? Math.max(0,quota-acc) : "–"), el("span",{}, quota ? "Restantes /"+quota : "Pas de quota"))),
+    el("div",{class:"row",style:"margin-top:10px;flex-wrap:wrap"},
+      el("button",{class:"btn sm",onclick:()=>sheetQR(m)},"QR de ce match"),
+      el("button",{class:"btn sm",onclick:()=>copier(m, all)},"Copier la liste"),
+      el("button",{class:"btn sm",onclick:()=>csv(m, all)},"Export CSV"))));
+  const F = [["tout","Toutes",all.length],["attente","En attente",n("attente").length],["acceptee","Acceptées",n("acceptee").length],["refusee","Refusées",n("refusee").length]];
+  out.append(el("div",{class:"chips"}, F.map(([k,l,c]) => el("button",{class:"chip"+(S.filtre===k?" on":""),onclick:()=>{S.filtre=k; render();}}, l+" ("+c+")"))));
+  const list = S.filtre==="tout" ? all : all.filter(r=>r.statut===S.filtre);
+  if (!list.length) out.append(el("div",{class:"empty"}, all.length ? "Rien dans ce filtre." : (m.ouvert ? "Aucune demande pour l'instant." : "Aucune demande. Ouvre les demandes avec l'interrupteur pour que le formulaire propose ce match.")));
+  list.forEach(r => out.append(carte(r, m)));
+  return out;
+}
+
+function carte(r, m){
+  const nb = r.statut==="acceptee" && r.placesAccordees && r.placesAccordees!==r.places;
+  return el("div",{class:"dem"},
+    el("div",{class:"top"},
+      el("div",{class:"nb"}, nb ? r.placesAccordees : r.places, el("small",{}, nb ? "sur "+r.places : "place"+(r.places>1?"s":""))),
+      el("div",{class:"t"}, el("b",{}, r.nom),
+        el("small",{}, r.club+" · "+r.equipe),
+        el("small",{}, el("a",{href:"tel:"+telHref(r.tel)}, r.tel), " · "+new Date(r.cree).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}))),
+      el("span",{class:"st "+r.statut}, STATUTS[r.statut]||r.statut)),
+    el("div",{class:"acts"},
+      r.statut!=="acceptee" ? el("button",{class:"btn sm ok",onclick:()=>sheetAccepter(r, m)},"Accepter") : null,
+      r.statut!=="refusee" ? el("button",{class:"btn sm no",onclick:()=>statut(r,"refusee")},"Refuser") : null,
+      r.statut!=="attente" ? el("button",{class:"btn sm",onclick:()=>statut(r,"attente")},"Remettre en attente") : null,
+      r.statut!=="attente" ? el("a",{class:"btn sm",href:smsHref(r, m)},"SMS") : null,
+      el("button",{class:"btn sm",style:"margin-left:auto;background:none",onclick:()=>supprimer(r)},"Supprimer")));
+}
+
+function smsHref(r, m){
+  const n = accordees(r);
+  const txt = r.statut==="acceptee"
+    ? `Bonjour, ta demande pour ${m.nom}${m.date?" ("+dFr(m)+")":""} est acceptée : ${plur(n,"place")} au nom de ${r.nom}. À bientôt ! TMVH`
+    : `Bonjour, désolé, nous ne pouvons pas donner suite à ta demande de places pour ${m.nom}. Merci de ta compréhension. TMVH`;
+  return "sms:"+telHref(r.tel)+"?&body="+encodeURIComponent(txt);
+}
+
+async function statut(r, s, extra={}){
+  try { await S.db.doc("places_demandes/"+r.id).update({statut:s, maj:Date.now(), ...extra}); toast(STATUTS[s]); } catch(e){ err(e); }
+}
+async function supprimer(r){
+  if (!confirm("Supprimer la demande de "+r.nom+" ?")) return;
+  try { await S.db.doc("places_demandes/"+r.id).delete(); toast("Demande supprimée"); } catch(e){ err(e); }
+}
+async function toggleOuvert(m){
+  try { await S.db.doc("places_matchs/"+m.id).update({ouvert:!m.ouvert}); toast(m.ouvert?"Demandes fermées":"Demandes ouvertes"); } catch(e){ err(e); }
+}
+
+function sheetAccepter(r, m){
+  const q = el("input",{class:"inp",type:"number",inputmode:"numeric",min:"1",value:r.placesAccordees||r.places,style:"text-align:center;font:700 28px 'Barlow Condensed',sans-serif",autofocus:true});
+  const ok = async () => {
+    const v = parseInt(q.value,10); if (!(v>=1)) { toast("Indique un nombre de places"); return; }
+    closeSheet(); await statut(r, "acceptee", {placesAccordees:v});
+  };
+  openSheet(el("div",{}, el("h3",{},"Accepter"),
+    el("p",{class:"muted",style:"margin:4px 0 0"}, r.nom+" ("+r.club+") demande "+plur(r.places,"place")+"."),
+    el("label",{class:"f"},"Places accordées"), q,
+    el("button",{class:"btn pri block",style:"margin-top:12px",onclick:ok},"Valider"),
+    el("button",{class:"btn block",style:"margin-top:8px;background:none",onclick:closeSheet},"Annuler")));
+}
+
+function sheetMatch(id){
+  const m = id ? S.matchs.find(x=>x.id===id) : {nom:"",date:"",heure:"",lieu:"",quota:"",ouvert:true};
+  const f = {
+    nom: el("input",{class:"inp",value:m.nom,placeholder:"ex : TMVH – Metz",autofocus:!id}),
+    date: el("input",{class:"inp",type:"date",value:m.date||""}),
+    heure: el("input",{class:"inp",type:"time",value:m.heure||""}),
+    lieu: el("input",{class:"inp",value:m.lieu||"",placeholder:"ex : Palais des Sports"}),
+    quota: el("input",{class:"inp",type:"number",inputmode:"numeric",min:"0",value:m.quota||"",placeholder:"facultatif"})
+  };
+  const save = async () => {
+    const nom = f.nom.value.trim(); if (!nom) { toast("Donne un nom au match"); return; }
+    const body = {nom, date:f.date.value, heure:f.heure.value, lieu:f.lieu.value.trim(), quota:parseInt(f.quota.value,10)||0};
+    closeSheet();
+    try {
+      if (id) await S.db.doc("places_matchs/"+id).update(body);
+      else { const ref = await S.db.collection("places_matchs").add({...body, ouvert:true, cree:Date.now()}); S.sel = ref.id; lsSet("places_sel", ref.id); }
+      toast(id ? "Match modifié" : "Match créé, demandes ouvertes");
+    } catch(e){ err(e); }
+  };
+  const del = async () => {
+    const nb = S.dem.filter(r=>r.matchId===id).length;
+    if (!confirm("Supprimer ce match"+(nb?" et ses "+nb+" demandes":"")+" ?")) return;
+    closeSheet();
+    try {
+      const b = S.db.batch();
+      S.dem.filter(r=>r.matchId===id).forEach(r=>b.delete(S.db.doc("places_demandes/"+r.id)));
+      b.delete(S.db.doc("places_matchs/"+id)); await b.commit(); toast("Match supprimé");
+    } catch(e){ err(e); }
+  };
+  openSheet(el("div",{}, el("h3",{}, id?"Modifier le match":"Nouveau match"),
+    el("label",{class:"f"},"Nom affiché"), f.nom,
+    el("div",{class:"row"}, el("div",{style:"flex:1"}, el("label",{class:"f"},"Date"), f.date), el("div",{style:"flex:1"}, el("label",{class:"f"},"Heure"), f.heure)),
+    el("label",{class:"f"},"Lieu"), f.lieu,
+    el("label",{class:"f"},"Places disponibles (quota)"), f.quota,
+    el("button",{class:"btn pri block",style:"margin-top:14px",onclick:save},"Enregistrer"),
+    id ? el("button",{class:"btn no block",style:"margin-top:8px",onclick:del},"Supprimer le match") : null,
+    el("button",{class:"btn block",style:"margin-top:8px;background:none",onclick:closeSheet},"Annuler")));
+}
+
+function sheetQR(m){
+  const url = formUrl(m ? m.id : null);
+  const box = el("div",{class:"qr"});
+  try { const qr = qrcode(0,"M"); qr.addData(url); qr.make(); box.innerHTML = qr.createSvgTag({cellSize:6, margin:2, scalable:true}); }
+  catch { box.textContent = url; }
+  openSheet(el("div",{style:"text-align:center"},
+    el("h3",{}, m ? "QR – "+m.nom : "QR du formulaire"),
+    el("p",{class:"muted",style:"margin:4px 0 0;font-size:13px"}, m ? "Ce QR présélectionne ce match." : "Ce QR montre tous les matchs ouverts. À imprimer ou afficher une fois pour toute la saison."),
+    box,
+    el("div",{style:"word-break:break-all;font-size:12px",class:"muted"}, url),
+    el("div",{class:"row",style:"margin-top:12px"},
+      el("button",{class:"btn",style:"flex:1",onclick:()=>{ navigator.clipboard && navigator.clipboard.writeText(url).then(()=>toast("Lien copié")); }},"Copier le lien"),
+      el("a",{class:"btn",style:"flex:1",href:url,target:"_blank"},"Ouvrir")),
+    el("button",{class:"btn block",style:"margin-top:8px;background:none",onclick:closeSheet},"Fermer")));
+}
+
+function lignes(all){ return all.map(r => [r.nom, r.club, r.equipe, r.places, accordees(r)||"", STATUTS[r.statut]||r.statut, r.tel, new Date(r.cree).toLocaleString("fr-FR")]); }
+function copier(m, all){
+  const acc = all.filter(r=>r.statut==="acceptee");
+  const txt = m.nom+(m.date?" – "+dFr(m):"")+"\n"+(acc.length ? acc.map(r=>`• ${r.nom} (${r.club}, ${r.equipe}) : ${accordees(r)} pl. – ${r.tel}`).join("\n") : "Aucune demande acceptée.")
+    + "\nTotal : "+plur(acc.reduce((s,r)=>s+accordees(r),0),"place");
+  navigator.clipboard ? navigator.clipboard.writeText(txt).then(()=>toast("Liste des acceptés copiée"), ()=>toast("Copie impossible")) : toast("Copie impossible");
+}
+function csv(m, all){
+  const rows = [["Joueur","Club","Équipe","Places demandées","Places accordées","Statut","Téléphone","Date demande"], ...lignes(all)];
+  const s = "﻿"+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(";")).join("\r\n");
+  const a = el("a",{href:URL.createObjectURL(new Blob([s],{type:"text/csv;charset=utf-8"})),download:"places-"+(m.nom||"match").replace(/[^\w-]+/g,"-")+".csv"});
+  document.body.append(a); a.click(); a.remove();
+}
+
+function bloque(msg){ status(null); $("#view").replaceChildren(el("div",{class:"card",style:"text-align:center"}, el("h2",{},"Accès requis"), el("p",{class:"muted"},msg))); }
+
+async function init(){
+  const cfg = window.FIREBASE_CONFIG;
+  if (!window.firebase || !cfg) { status("Configuration Firebase manquante.","err"); return; }
+  firebase.initializeApp(cfg);
+  const db = firebase.firestore();
+  const mk = location.hash.match(/k=([A-Za-z0-9]+)/);
+  if (mk) { lsSet("buvette_cle", mk[1]); try { history.replaceState(null,"",location.pathname); } catch {} }
+  const cle = lsGet("buvette_cle");
+  let cred;
+  try { cred = await firebase.auth().signInAnonymously(); }
+  catch(e){ console.error(e); status("Connexion impossible ("+(e.code||"erreur")+").","err"); return; }
+  if (!cle) { bloque("Ouvre d'abord l'appli Buvette avec ton QR code « accès complet » sur ce téléphone, puis reviens ici."); return; }
+  let ok = false;
+  try { await db.doc("acces/"+cred.user.uid).set({cle, role:"gestion", depuis:Date.now()}); ok = true; } catch(e){ if (e.code!=="permission-denied") console.error(e); }
+  if (!ok) { bloque("Cet accès ne permet pas de gérer les demandes. Il faut le QR code « accès complet » de la buvette."); return; }
+  S.db = db;
+  status(null);
+  db.collection("places_matchs").onSnapshot(snap => { S.matchs = snap.docs.map(d=>({id:d.id, ...d.data()})); scheduleRender(); },
+    e => { console.error(e); status("Lecture des matchs refusée : ajoute les règles « places » dans Firebase.","err"); });
+  db.collection("places_demandes").onSnapshot(snap => {
+    const avant = S.dem.length;
+    S.dem = snap.docs.map(d=>({id:d.id, ...d.data(), places:+d.data().places||0}));
+    if (avant && S.dem.length > avant && !snap.metadata.hasPendingWrites) toast("Nouvelle demande reçue");
+    scheduleRender();
+  }, e => { console.error(e); status("Lecture des demandes refusée : ajoute les règles « places » dans Firebase.","err"); });
+}
+init();
+})();
+</script>
+</body>
+</html>
