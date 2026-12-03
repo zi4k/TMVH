@@ -102,6 +102,7 @@ function dateMatch(m){
   return s;
 }
 function telOk(t){ const d=t.replace(/[^\d+]/g,""); return /^(\+33|0033|0)[1-9]\d{8}$/.test(d) || /^\+\d{8,15}$/.test(d); }
+function mailOk(m){ return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(m) && m.length<=120; }
 function telFmt(t){ const d=t.replace(/[^\d+]/g,""); return /^0\d{9}$/.test(d) ? d.replace(/(\d{2})(?=\d)/g,"$1 ") : d; }
 
 function render(){
@@ -135,13 +136,14 @@ function formulaire(ouverts){
   const dl = el("datalist",{id:"eqs"}, EQUIPES.map(e=>el("option",{value:e})));
   const places = el("input",{class:"inp",id:"f-places",type:"number",inputmode:"numeric",min:"1",max:String(MAX_PLACES),value:"1"});
   const tel = el("input",{class:"inp",id:"f-tel",type:"tel",autocomplete:"tel",inputmode:"tel",placeholder:"06 12 34 56 78",value:prev.tel||"",maxlength:"20"});
+  const email = el("input",{class:"inp",id:"f-email",type:"email",autocomplete:"email",inputmode:"email",placeholder:"prenom.nom@exemple.fr",value:prev.email||"",maxlength:"120",autocapitalize:"off",spellcheck:"false"});
   const setQ = n => { places.value = Math.max(1, Math.min(MAX_PLACES, n)); };
   const errBox = el("div",{class:"err hidden"});
   const btn = el("button",{class:"btn pri",type:"submit"},"Envoyer ma demande");
 
   const form = el("form",{class:"card",novalidate:true},
     el("h2",{},"Ta demande"),
-    el("p",{class:"muted",style:"margin:0;font-size:14px"},"Remplis le formulaire, le club te recontacte pour confirmer tes places."),
+    el("p",{class:"muted",style:"margin:0;font-size:14px"},"Remplis le formulaire : si ta demande est acceptée, tes places te sont envoyées par e-mail."),
     el("label",{for:"f-match"},"Match ",el("span",{class:"req"},"*")), sel,
     el("label",{for:"f-nom"},"Nom du joueur ",el("span",{class:"req"},"*")), nom,
     el("label",{for:"f-club"},"Club ",el("span",{class:"req"},"*")), club,
@@ -152,12 +154,14 @@ function formulaire(ouverts){
       places,
       el("button",{class:"step plus",type:"button","aria-label":"Une place de plus",onclick:()=>setQ((+places.value||0)+1)},"+")),
     el("label",{for:"f-tel"},"Téléphone ",el("span",{class:"req"},"*")), tel,
+    el("label",{for:"f-email"},"E-mail ",el("span",{class:"req"},"*")), email,
+    el("p",{class:"muted",style:"margin:4px 0 0;font-size:13px"},"Tes places te seront envoyées à cette adresse."),
     errBox, btn);
 
   form.addEventListener("submit", async e => {
     e.preventDefault();
-    [sel,nom,club,equipe,places,tel].forEach(i=>i.classList.remove("bad"));
-    const d = { matchId:sel.value, nom:nom.value.trim(), club:club.value.trim(), equipe:equipe.value.trim(), places:parseInt(places.value,10), tel:tel.value.trim() };
+    [sel,nom,club,equipe,places,tel,email].forEach(i=>i.classList.remove("bad"));
+    const d = { matchId:sel.value, nom:nom.value.trim(), club:club.value.trim(), equipe:equipe.value.trim(), places:parseInt(places.value,10), tel:tel.value.trim(), email:email.value.trim().toLowerCase() };
     const bad = [];
     if (!d.matchId) bad.push([sel,"le match"]);
     if (!d.nom) bad.push([nom,"le nom du joueur"]);
@@ -165,6 +169,7 @@ function formulaire(ouverts){
     if (!d.equipe) bad.push([equipe,"l'équipe / le niveau"]);
     if (!(d.places>=1 && d.places<=MAX_PLACES)) bad.push([places,"un nombre de places entre 1 et "+MAX_PLACES]);
     if (!telOk(d.tel)) bad.push([tel,"un numéro de téléphone valide"]);
+    if (!mailOk(d.email)) bad.push([email,"une adresse e-mail valide"]);
     if (bad.length) {
       bad.forEach(([i])=>i.classList.add("bad"));
       errBox.textContent = "Il manque : " + bad.map(b=>b[1]).join(", ") + ".";
@@ -176,9 +181,9 @@ function formulaire(ouverts){
     try {
       await S.db.collection("places_demandes").add({
         matchId:d.matchId, matchNom:m ? m.nom : "", nom:d.nom, club:d.club, equipe:d.equipe,
-        places:d.places, tel:telFmt(d.tel), statut:"attente", cree:Date.now(), uid:S.uid
+        places:d.places, tel:telFmt(d.tel), email:d.email, statut:"attente", cree:Date.now(), uid:S.uid
       });
-      lsSet("places_moi", JSON.stringify({nom:d.nom, club:d.club, equipe:d.equipe, tel:d.tel}));
+      lsSet("places_moi", JSON.stringify({nom:d.nom, club:d.club, equipe:d.equipe, tel:d.tel, email:d.email}));
       merci(d, m);
     } catch(err) {
       console.error(err);
@@ -198,7 +203,7 @@ function merci(d, m){
   $("#view").replaceChildren(el("div",{class:"card",style:"text-align:center"},
     el("div",{class:"ok-ic"},"✓"),
     el("h2",{},"Demande envoyée !"),
-    el("p",{class:"muted",style:"margin:6px 0 0"},"Le club te recontacte au "+telFmt(d.tel)+" pour confirmer."),
+    el("p",{class:"muted",style:"margin:6px 0 0"},"Si ta demande est acceptée, tes places te seront envoyées à "+d.email+"."),
     el("ul",{class:"recap",style:"text-align:left"},
       el("li",{},el("span",{},"Match"),el("span",{},m?m.nom:"")),
       el("li",{},el("span",{},"Joueur"),el("span",{},d.nom)),

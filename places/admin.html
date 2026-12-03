@@ -189,16 +189,27 @@ function carte(r, m){
       el("div",{class:"nb"}, nb ? r.placesAccordees : r.places, el("small",{}, nb ? "sur "+r.places : "place"+(r.places>1?"s":""))),
       el("div",{class:"t"}, el("b",{}, r.nom),
         el("small",{}, r.club+" · "+r.equipe),
+        r.email ? el("small",{}, el("a",{href:"mailto:"+r.email}, r.email)) : null,
         el("small",{}, el("a",{href:"tel:"+telHref(r.tel)}, r.tel), " · "+new Date(r.cree).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}))),
       el("span",{class:"st "+r.statut}, STATUTS[r.statut]||r.statut)),
     el("div",{class:"acts"},
       r.statut!=="acceptee" ? el("button",{class:"btn sm ok",onclick:()=>sheetAccepter(r, m)},"Accepter") : null,
       r.statut!=="refusee" ? el("button",{class:"btn sm no",onclick:()=>statut(r,"refusee")},"Refuser") : null,
       r.statut!=="attente" ? el("button",{class:"btn sm",onclick:()=>statut(r,"attente")},"Remettre en attente") : null,
+      r.statut!=="attente" && r.email ? el("a",{class:"btn sm",href:mailHref(r, m)},"E-mail") : null,
       r.statut!=="attente" ? el("a",{class:"btn sm",href:smsHref(r, m)},"SMS") : null,
       el("button",{class:"btn sm",style:"margin-left:auto;background:none",onclick:()=>supprimer(r)},"Supprimer")));
 }
 
+function mailHref(r, m){
+  const n = accordees(r), quand = m.date ? " ("+dFr(m)+(m.heure?" à "+m.heure.replace(":","h"):"")+")" : "";
+  const ok = r.statut==="acceptee";
+  const sujet = ok ? `Tes places – ${m.nom}` : `Ta demande de places – ${m.nom}`;
+  const corps = ok
+    ? `Bonjour ${r.nom},\n\nTa demande pour ${m.nom}${quand} est acceptée : ${plur(n,"place")}.\nTu trouveras tes places en pièce jointe.\n\nÀ bientôt au match !\nTMVH`
+    : `Bonjour ${r.nom},\n\nDésolé, nous ne pouvons pas donner suite à ta demande de places pour ${m.nom}${quand}.\nMerci de ta compréhension.\n\nTMVH`;
+  return "mailto:"+encodeURIComponent(r.email)+"?subject="+encodeURIComponent(sujet)+"&body="+encodeURIComponent(corps);
+}
 function smsHref(r, m){
   const n = accordees(r);
   const txt = r.statut==="acceptee"
@@ -297,15 +308,15 @@ function sheetQR(m){
     el("button",{class:"btn block",style:"margin-top:8px;background:none",onclick:closeSheet},"Fermer")));
 }
 
-function lignes(all){ return all.map(r => [r.nom, r.club, r.equipe, r.places, accordees(r)||"", STATUTS[r.statut]||r.statut, r.tel, new Date(r.cree).toLocaleString("fr-FR")]); }
+function lignes(all){ return all.map(r => [r.nom, r.club, r.equipe, r.places, accordees(r)||"", STATUTS[r.statut]||r.statut, r.tel, r.email||"", new Date(r.cree).toLocaleString("fr-FR")]); }
 function copier(m, all){
   const acc = all.filter(r=>r.statut==="acceptee");
-  const txt = m.nom+(m.date?" – "+dFr(m):"")+"\n"+(acc.length ? acc.map(r=>`• ${r.nom} (${r.club}, ${r.equipe}) : ${accordees(r)} pl. – ${r.tel}`).join("\n") : "Aucune demande acceptée.")
+  const txt = m.nom+(m.date?" – "+dFr(m):"")+"\n"+(acc.length ? acc.map(r=>`• ${r.nom} (${r.club}, ${r.equipe}) : ${accordees(r)} pl. – ${r.tel}${r.email?" – "+r.email:""}`).join("\n") : "Aucune demande acceptée.")
     + "\nTotal : "+plur(acc.reduce((s,r)=>s+accordees(r),0),"place");
   navigator.clipboard ? navigator.clipboard.writeText(txt).then(()=>toast("Liste des acceptés copiée"), ()=>toast("Copie impossible")) : toast("Copie impossible");
 }
 function csv(m, all){
-  const rows = [["Joueur","Club","Équipe","Places demandées","Places accordées","Statut","Téléphone","Date demande"], ...lignes(all)];
+  const rows = [["Joueur","Club","Équipe","Places demandées","Places accordées","Statut","Téléphone","E-mail","Date demande"], ...lignes(all)];
   const s = "﻿"+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(";")).join("\r\n");
   const a = el("a",{href:URL.createObjectURL(new Blob([s],{type:"text/csv;charset=utf-8"})),download:"places-"+(m.nom||"match").replace(/[^\w-]+/g,"-")+".csv"});
   document.body.append(a); a.click(); a.remove();
