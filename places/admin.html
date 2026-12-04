@@ -120,7 +120,7 @@ $("#sheetBg").addEventListener("click", e => { if (e.target.id==="sheetBg") clos
 function err(e){ console.error(e); toast(e && e.code==="permission-denied" ? "Action refusée : vérifie les règles Firebase." : "Échec, réessaie."); }
 
 const STATUTS = {attente:"En attente", acceptee:"Acceptée", refusee:"Refusée"};
-const S = { db:null, matchs:[], dem:[], sel:lsGet("places_sel")||"", filtre:"tout" };
+const S = { db:null, matchs:[], dem:[], clubs:[], cles:{}, sel:lsGet("places_sel")||"", filtre:"tout" };
 const formUrl = mid => new URL("./" + (mid ? "?m="+mid : ""), location.href).href.replace(/\/\?/,"/?");
 const dFr = m => m.date ? new Date(m.date+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"}) + (m.heure ? " "+m.heure.replace(":","h") : "") : "";
 const accordees = r => r.statut==="acceptee" ? (r.placesAccordees || r.places) : 0;
@@ -146,7 +146,7 @@ function render(){
   const ms = matchsTries();
   nodes.push(el("div",{class:"card"},
     el("div",{class:"row between"}, el("h2",{},"Matchs"),
-      el("div",{class:"row"}, el("button",{class:"btn sm",onclick:()=>sheetQR(null)},"QR code"), el("button",{class:"btn sm pri",onclick:()=>sheetMatch(null)},"+ Match"))),
+      el("div",{class:"row"}, el("button",{class:"btn sm",onclick:sheetClubs},"Clubs"+(S.clubs.length?" ("+S.clubs.length+")":"")), el("button",{class:"btn sm",onclick:()=>sheetQR(null)},"QR code"), el("button",{class:"btn sm pri",onclick:()=>sheetMatch(null)},"+ Match"))),
     ms.length ? el("div",{class:"chips",style:"margin-top:10px"}, ms.map(x => el("button",{class:"chip"+(m&&x.id===m.id?" on":""),onclick:()=>{S.sel=x.id; lsSet("places_sel",x.id); render();}},
       (x.ouvert?"● ":"")+x.nom))) : el("p",{class:"muted",style:"margin:8px 0 0"},"Crée le premier match, puis ouvre les demandes.")));
   if (m) nodes.push(blocMatch(m));
@@ -188,7 +188,8 @@ function carte(r, m){
     el("div",{class:"top"},
       el("div",{class:"nb"}, nb ? r.placesAccordees : r.places, el("small",{}, nb ? "sur "+r.places : "place"+(r.places>1?"s":""))),
       el("div",{class:"t"}, el("b",{}, r.nom),
-        el("small",{}, r.club+" · "+r.equipe),
+        el("small",{}, r.club+" · "+r.equipe + (r.clubId ? "" : " · club non inscrit")),
+        r.parClub && r.statut!=="attente" ? el("small",{style:"color:var(--accent)"}, (r.statut==="acceptee"?"Acceptée":"Refusée")+" par le club") : null,
         r.email ? el("small",{}, el("a",{href:"mailto:"+r.email}, r.email)) : null,
         el("small",{}, el("a",{href:"tel:"+telHref(r.tel)}, r.tel), " · "+new Date(r.cree).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}))),
       el("span",{class:"st "+r.statut}, STATUTS[r.statut]||r.statut)),
@@ -198,6 +199,8 @@ function carte(r, m){
       r.statut!=="attente" ? el("button",{class:"btn sm",onclick:()=>statut(r,"attente")},"Remettre en attente") : null,
       r.statut!=="attente" && r.email ? el("a",{class:"btn sm",href:mailHref(r, m)},"E-mail") : null,
       r.statut!=="attente" ? el("a",{class:"btn sm",href:smsHref(r, m)},"SMS") : null,
+      !r.clubId && S.clubs.length ? el("select",{class:"btn sm",style:"max-width:170px",onchange:e=>rattacher(r, e.target.value)},
+        el("option",{value:""},"Rattacher au club…"), S.clubs.map(c=>el("option",{value:c.id},c.nom))) : null,
       el("button",{class:"btn sm",style:"margin-left:auto;background:none",onclick:()=>supprimer(r)},"Supprimer")));
 }
 
@@ -218,8 +221,12 @@ function smsHref(r, m){
   return "sms:"+telHref(r.tel)+"?&body="+encodeURIComponent(txt);
 }
 
+async function rattacher(r, cid){
+  const c = S.clubs.find(x=>x.id===cid); if (!c) return;
+  try { await S.db.doc("places_demandes/"+r.id).update({clubId:c.id, club:c.nom}); toast("Demande rattachée à "+c.nom); } catch(e){ err(e); }
+}
 async function statut(r, s, extra={}){
-  try { await S.db.doc("places_demandes/"+r.id).update({statut:s, maj:Date.now(), ...extra}); toast(STATUTS[s]); } catch(e){ err(e); }
+  try { await S.db.doc("places_demandes/"+r.id).update({statut:s, maj:Date.now(), parClub:false, ...extra}); toast(STATUTS[s]); } catch(e){ err(e); }
 }
 async function supprimer(r){
   if (!confirm("Supprimer la demande de "+r.nom+" ?")) return;
@@ -292,6 +299,66 @@ function sheetMatch(id){
     el("button",{class:"btn block",style:"margin-top:8px;background:none",onclick:closeSheet},"Annuler")));
 }
 
+// ===== Clubs : chaque club a son lien secret (club.html#c=…&k=…) =====
+const nouvelleCle = () => { const a="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789", r=new Uint32Array(20); crypto.getRandomValues(r); return [...r].map(x=>a[x%a.length]).join(""); };
+const clubUrl = c => new URL("club.html#c="+c.id+"&k="+(S.cles[c.id]||""), location.href).href;
+function sheetClubs(){
+  const nom = el("input",{class:"inp",placeholder:"ex : HBC La Seyne",maxlength:"80"});
+  const ajouter = async () => {
+    const n = nom.value.trim(); if (!n) { toast("Donne le nom du club"); return; }
+    if (S.clubs.some(c=>c.nom.toLowerCase()===n.toLowerCase())) { toast("Ce club existe déjà"); return; }
+    try {
+      const ref = S.db.collection("places_clubs").doc(); const b = S.db.batch();
+      b.set(ref, {nom:n, cree:Date.now()}); b.set(S.db.doc("places_clubs_cles/"+ref.id), {cle:nouvelleCle()});
+      await b.commit(); nom.value=""; toast("Club ajouté");
+    } catch(e){ err(e); }
+  };
+  const liste = el("div",{});
+  const remplir = () => liste.replaceChildren(...(S.clubs.length ? S.clubs.map(c => {
+    const nb = S.dem.filter(r=>r.clubId===c.id && r.statut==="attente").length;
+    return el("div",{class:"mt"},
+      el("div",{class:"t"}, el("b",{}, c.nom), el("small",{}, nb ? plur(nb,"demande")+" en attente" : "Aucune demande en attente")),
+      el("button",{class:"btn sm pri",onclick:()=>sheetClubQR(c)},"Lien / QR"),
+      el("button",{class:"btn sm",onclick:()=>sheetClubEdit(c)},"✎"));
+  }) : [el("p",{class:"muted",style:"margin:8px 0"},"Aucun club pour l'instant.")]));
+  remplir(); S.refreshClubs = remplir;
+  openSheet(el("div",{"data-keep":"1"}, el("h3",{},"Clubs"),
+    el("p",{class:"muted",style:"margin:4px 0 0;font-size:13px"},"Les clubs ajoutés ici apparaissent dans le formulaire. Chaque club reçoit un lien secret : il ne voit et ne traite que les demandes de son club."),
+    liste,
+    el("label",{class:"f"},"Ajouter un club"),
+    el("div",{class:"row"}, nom, el("button",{class:"btn pri",onclick:ajouter},"Ajouter")),
+    el("button",{class:"btn block",style:"margin-top:12px;background:none",onclick:()=>{S.refreshClubs=null; closeSheet();}},"Fermer")));
+}
+function sheetClubQR(c){
+  if (!S.cles[c.id]) { toast("Clé du club introuvable"); return; }
+  const url = clubUrl(c);
+  const box = el("div",{class:"qr"});
+  try { const qr = qrcode(0,"M"); qr.addData(url); qr.make(); box.innerHTML = qr.createSvgTag({cellSize:6, margin:2, scalable:true}); }
+  catch { box.textContent = url; }
+  openSheet(el("div",{style:"text-align:center"},
+    el("h3",{},"Accès club – "+c.nom),
+    el("p",{class:"muted",style:"margin:4px 0 0;font-size:13px"},"À envoyer uniquement au responsable du club. Le lien donne accès aux demandes de ce club seulement."),
+    box,
+    el("div",{class:"row",style:"justify-content:center;flex-wrap:wrap"},
+      el("button",{class:"btn sm pri",onclick:()=>navigator.clipboard.writeText(url).then(()=>toast("Lien copié"),()=>toast("Copie impossible"))},"Copier le lien"),
+      navigator.share ? el("button",{class:"btn sm",onclick:()=>navigator.share({title:"Accès club "+c.nom,text:"Ton accès pour gérer les demandes de places du club "+c.nom+" :",url}).catch(()=>{})},"Partager") : null),
+    el("button",{class:"btn block",style:"margin-top:12px;background:none",onclick:sheetClubs},"Retour")));
+}
+function sheetClubEdit(c){
+  const nom = el("input",{class:"inp",value:c.nom,maxlength:"80"});
+  const save = async () => { const n=nom.value.trim(); if(!n) return; try { await S.db.doc("places_clubs/"+c.id).update({nom:n}); toast("Club renommé"); sheetClubs(); } catch(e){ err(e); } };
+  const cle = async () => { if (!confirm("Changer le lien de "+c.nom+" ? L'ancien lien ne marchera plus.")) return;
+    try { await S.db.doc("places_clubs_cles/"+c.id).set({cle:nouvelleCle()}); toast("Nouveau lien créé"); setTimeout(()=>sheetClubQR(c),400); } catch(e){ err(e); } };
+  const del = async () => { if (!confirm("Supprimer le club "+c.nom+" ? Ses demandes restent, mais le club n'y a plus accès.")) return;
+    try { const b=S.db.batch(); b.delete(S.db.doc("places_clubs/"+c.id)); b.delete(S.db.doc("places_clubs_cles/"+c.id)); await b.commit(); toast("Club supprimé"); sheetClubs(); } catch(e){ err(e); } };
+  openSheet(el("div",{}, el("h3",{},"Modifier le club"),
+    el("label",{class:"f"},"Nom"), nom,
+    el("button",{class:"btn pri block",style:"margin-top:12px",onclick:save},"Enregistrer"),
+    el("button",{class:"btn block",style:"margin-top:8px",onclick:cle},"Changer le lien (retire l'accès actuel)"),
+    el("button",{class:"btn no block",style:"margin-top:8px",onclick:del},"Supprimer le club"),
+    el("button",{class:"btn block",style:"margin-top:8px;background:none",onclick:sheetClubs},"Retour")));
+}
+
 function sheetQR(m){
   const url = formUrl(m ? m.id : null);
   const box = el("div",{class:"qr"});
@@ -343,6 +410,11 @@ async function init(){
   status(null);
   db.collection("places_matchs").onSnapshot(snap => { S.matchs = snap.docs.map(d=>({id:d.id, ...d.data()})); scheduleRender(); },
     e => { console.error(e); status("Lecture des matchs refusée : ajoute les règles « places » dans Firebase.","err"); });
+  db.collection("places_clubs").onSnapshot(snap => {
+    S.clubs = snap.docs.map(d=>({id:d.id, ...d.data()})).sort((a,b)=>(a.nom||"").localeCompare(b.nom||"","fr"));
+    if (S.refreshClubs) S.refreshClubs(); scheduleRender();
+  }, e => console.error(e));
+  db.collection("places_clubs_cles").onSnapshot(snap => { S.cles = {}; snap.docs.forEach(d=>{ S.cles[d.id]=d.data().cle; }); }, e => console.error(e));
   db.collection("places_demandes").onSnapshot(snap => {
     const avant = S.dem.length;
     S.dem = snap.docs.map(d=>({id:d.id, ...d.data(), places:+d.data().places||0}));

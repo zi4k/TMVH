@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Places – Espace club</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#0a1430">
+<meta name="robots" content="noindex">
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="../config.js"></script>
+<style>
+:root{
+  --bg:#0a1430; --card:#111f45; --ink:#f4efe1; --muted:#9ba7c6; --line:#22356a;
+  --accent:#d4af37; --accent-ink:#0a1430; --ok:#4cc38a; --warn:#f2b84b; --bad:#ff6b6b; --chip:#1a2b5a;
+  --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Inter,system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+a{color:inherit}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",Inter,sans-serif;letter-spacing:.01em;margin:0}
+.wrap{max-width:720px;margin:0 auto;padding:calc(12px + var(--safe-t)) 14px calc(30px + var(--safe-b))}
+header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.logo{width:38px;height:38px;border-radius:10px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font:700 13px "Barlow Condensed","Arial Narrow",sans-serif;flex:none}
+header h1{font-size:24px;line-height:1;color:var(--accent)}
+header small{display:block;color:var(--muted);font-size:12px}
+header .sp{flex:1}
+.banner{border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:13px;background:var(--chip)}
+.banner.err{background:#3a1a24;color:#ffb3bd}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.card h2{font-size:20px}
+.row{display:flex;gap:8px;align-items:center}
+.between{justify-content:space-between}
+.btn{border:0;border-radius:10px;padding:10px 13px;font-weight:600;cursor:pointer;background:var(--chip);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.btn.pri{background:var(--accent);color:var(--accent-ink)}
+.btn.ok{background:#0f3a28;color:#7fe0b0}
+.btn.no{background:#3a1a24;color:#ffb3bd}
+.btn.sm{padding:7px 10px;font-size:13px}
+.btn.block{width:100%}
+label.f{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:10px 0 4px}
+.inp{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.chip{flex:none;border:0;background:var(--chip);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.chip.on{background:var(--accent);color:var(--accent-ink)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 0}
+.kpi{background:var(--bg);border-radius:10px;padding:8px}
+.kpi b{display:block;font:700 24px/1.1 "Barlow Condensed","Arial Narrow",sans-serif}
+.kpi span{font-size:10.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.dem{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}
+.dem .top{display:flex;gap:10px;align-items:flex-start}
+.dem .nb{font:700 30px/1 "Barlow Condensed","Arial Narrow",sans-serif;min-width:40px;text-align:center}
+.dem .nb small{display:block;font:600 10px Inter;color:var(--muted);text-transform:uppercase}
+.dem .t{flex:1;min-width:0}
+.dem .t b{font-size:16px}
+.dem .t small{display:block;color:var(--muted);font-size:13px}
+.dem .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.st{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.st.attente{background:#3d300c;color:#f2cf7a}.st.acceptee{background:#0f3a28;color:#7fe0b0}.st.refusee{background:#3a1a24;color:#ffb3bd}
+.mt{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.mt:last-child{border-bottom:0}
+.mt .t{flex:1;min-width:0}
+.mt small{display:block;color:var(--muted);font-size:12px}
+.sw{position:relative;width:46px;height:28px;border-radius:999px;border:0;background:var(--chip);cursor:pointer;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:.15s}
+.sw.on{background:var(--ok)} .sw.on::after{left:21px;background:#fff}
+.empty{text-align:center;color:var(--muted);padding:24px 10px}
+.muted{color:var(--muted)}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10;display:none;align-items:flex-end;justify-content:center}
+.sheet-bg.on{display:flex}
+.sheet{background:var(--card);width:100%;max-width:720px;border-radius:18px 18px 0 0;padding:16px 16px calc(18px + var(--safe-b));max-height:92vh;overflow:auto}
+.sheet h3{font-size:24px}
+.qr{background:#fff;border-radius:12px;padding:14px;width:min(280px,80vw);margin:12px auto;display:block}
+.qr svg{display:block;width:100%;height:auto}
+.toast{position:fixed;left:50%;bottom:calc(20px + var(--safe-b));transform:translateX(-50%);background:var(--accent);color:var(--accent-ink);font-weight:600;padding:10px 14px;border-radius:10px;font-size:14px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">TMVH</div>
+    <div class="sp"><h1>Espace club</h1><small id="clubNom">Demandes de places</small></div>
+  </header>
+  <div id="status" class="banner">Connexion…</div>
+  <main id="view"></main>
+</div>
+<div class="sheet-bg" id="sheetBg"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+(() => {
+"use strict";
+const $ = s => document.querySelector(s);
+const el = (tag, attrs={}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k,v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "value") e.value = v;
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k)));
+  return e;
+};
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("on"),2200); }
+function status(msg, kind){ const s=$("#status"); if(!msg){s.classList.add("hidden");return;} s.className="banner"+(kind?" "+kind:""); s.textContent=msg; }
+function lsGet(k){ try { return localStorage.getItem(k); } catch { return null; } }
+function lsSet(k,v){ try { localStorage.setItem(k,v); } catch {} }
+function openSheet(c){ $("#sheet").replaceChildren(c); $("#sheetBg").classList.add("on"); const f=$("#sheet").querySelector("[autofocus]"); if(f) setTimeout(()=>f.focus(),60); }
+function closeSheet(){ $("#sheetBg").classList.remove("on"); }
+$("#sheetBg").addEventListener("click", e => { if (e.target.id==="sheetBg") closeSheet(); });
+function err(e){ console.error(e); toast(e && e.code==="permission-denied" ? "Action refusée : ton accès club n'est plus valide." : "Échec, réessaie."); }
+
+const STATUTS = {attente:"En attente", acceptee:"Acceptée", refusee:"Refusée"};
+const S = { db:null, club:null, clubNom:"", matchs:[], dem:[], sel:"", filtre:"attente" };
+const dFr = m => m.date ? new Date(m.date+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"}) + (m.heure ? " "+m.heure.replace(":","h") : "") : "";
+const accordees = r => r.statut==="acceptee" ? (r.placesAccordees || r.places) : 0;
+const plur = (n,w) => n+" "+w+(n>1?"s":"");
+const telHref = t => (t||"").replace(/[^\d+]/g,"");
+const auj = () => new Date().toISOString().slice(0,10);
+
+// seuls les matchs où le club a des demandes, ou ouverts aux demandes
+function matchsClub(){
+  const t = auj(), ids = new Set(S.dem.map(r=>r.matchId));
+  return S.matchs.filter(m => ids.has(m.id) || (m.ouvert && (m.date||"9")>=t))
+    .sort((a,b)=>{ const pa=(a.date||"9")<t, pb=(b.date||"9")<t; if(pa!==pb) return pa?1:-1; return pa ? (b.date||"").localeCompare(a.date||"") : (a.date||"9").localeCompare(b.date||"9"); });
+}
+
+let rT=null; function scheduleRender(){ clearTimeout(rT); rT=setTimeout(render,30); }
+function render(){
+  const ms = matchsClub();
+  let m = ms.find(x=>x.id===S.sel);
+  if (!m) { m = ms.find(x=>S.dem.some(r=>r.matchId===x.id && r.statut==="attente")) || ms[0] || null; S.sel = m ? m.id : ""; }
+  const nodes = [];
+  const enAttente = S.dem.filter(r=>r.statut==="attente").length;
+  nodes.push(el("div",{class:"card"},
+    el("div",{class:"row between"}, el("h2",{},"Matchs"), enAttente ? el("span",{class:"st attente"}, plur(enAttente,"demande")+" en attente") : null),
+    ms.length ? el("div",{class:"chips",style:"margin-top:10px"}, ms.map(x => {
+      const na = S.dem.filter(r=>r.matchId===x.id && r.statut==="attente").length;
+      return el("button",{class:"chip"+(m&&x.id===m.id?" on":""),onclick:()=>{S.sel=x.id; render();}}, x.nom+(na?" ("+na+")":""));
+    })) : el("p",{class:"muted",style:"margin:8px 0 0"},"Aucune demande pour ton club pour l'instant.")));
+  if (m) nodes.push(blocMatch(m));
+  $("#view").replaceChildren(...nodes);
+}
+
+function blocMatch(m){
+  const all = S.dem.filter(r=>r.matchId===m.id).sort((a,b)=>a.cree-b.cree);
+  const n = s => all.filter(r=>r.statut===s);
+  const out = el("div",{});
+  out.append(el("div",{class:"card"},
+    el("h2",{},m.nom), el("small",{class:"muted"}, [dFr(m), m.lieu].filter(Boolean).join(" · ") || "Date à définir"),
+    el("div",{class:"kpis",style:"grid-template-columns:repeat(3,1fr)"},
+      el("div",{class:"kpi"}, el("b",{}, n("attente").length), el("span",{},"En attente")),
+      el("div",{class:"kpi"}, el("b",{}, all.filter(r=>r.statut!=="refusee").reduce((s,r)=>s+r.places,0)), el("span",{},"Places dem.")),
+      el("div",{class:"kpi"}, el("b",{style:"color:var(--ok)"}, all.reduce((s,r)=>s+accordees(r),0)), el("span",{},"Accordées"))),
+    n("acceptee").length ? el("div",{class:"row",style:"margin-top:10px"}, el("button",{class:"btn sm",onclick:()=>copier(m, all)},"Copier la liste des acceptés")) : null));
+  const F = [["attente","En attente",n("attente").length],["acceptee","Acceptées",n("acceptee").length],["refusee","Refusées",n("refusee").length],["tout","Toutes",all.length]];
+  out.append(el("div",{class:"chips"}, F.map(([k,l,c]) => el("button",{class:"chip"+(S.filtre===k?" on":""),onclick:()=>{S.filtre=k; render();}}, l+" ("+c+")"))));
+  const list = S.filtre==="tout" ? all : all.filter(r=>r.statut===S.filtre);
+  if (!list.length) out.append(el("div",{class:"empty"}, all.length ? "Rien dans ce filtre." : "Aucune demande de ton club pour ce match."));
+  list.forEach(r => out.append(carte(r, m)));
+  return out;
+}
+
+function carte(r, m){
+  const nb = r.statut==="acceptee" && r.placesAccordees && r.placesAccordees!==r.places;
+  return el("div",{class:"dem"},
+    el("div",{class:"top"},
+      el("div",{class:"nb"}, nb ? r.placesAccordees : r.places, el("small",{}, nb ? "sur "+r.places : "place"+(r.places>1?"s":""))),
+      el("div",{class:"t"}, el("b",{}, r.nom),
+        el("small",{}, r.equipe),
+        r.email ? el("small",{}, el("a",{href:"mailto:"+r.email}, r.email)) : null,
+        el("small",{}, el("a",{href:"tel:"+telHref(r.tel)}, r.tel), " · "+new Date(r.cree).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}))),
+      el("span",{class:"st "+r.statut}, STATUTS[r.statut]||r.statut)),
+    el("div",{class:"acts"},
+      r.statut!=="acceptee" ? el("button",{class:"btn sm ok",onclick:()=>sheetAccepter(r)},"Accepter") : null,
+      r.statut!=="refusee" ? el("button",{class:"btn sm no",onclick:()=>statut(r,"refusee")},"Refuser") : null,
+      r.statut!=="attente" ? el("button",{class:"btn sm",onclick:()=>statut(r,"attente")},"Remettre en attente") : null));
+}
+
+async function statut(r, s, extra={}){
+  try { await S.db.doc("places_demandes/"+r.id).update({statut:s, maj:Date.now(), parClub:true, ...extra}); toast(STATUTS[s]); } catch(e){ err(e); }
+}
+function sheetAccepter(r){
+  const q = el("input",{class:"inp",type:"number",inputmode:"numeric",min:"1",max:String(r.places),value:r.placesAccordees||r.places,style:"text-align:center;font:700 28px 'Barlow Condensed',sans-serif",autofocus:true});
+  const ok = async () => {
+    const v = parseInt(q.value,10); if (!(v>=1 && v<=r.places)) { toast("Entre 1 et "+r.places+" places"); return; }
+    closeSheet(); await statut(r, "acceptee", {placesAccordees:v});
+  };
+  openSheet(el("div",{}, el("h3",{},"Accepter"),
+    el("p",{class:"muted",style:"margin:4px 0 0"}, r.nom+" ("+r.equipe+") demande "+plur(r.places,"place")+"."),
+    el("label",{class:"f"},"Places accordées"), q,
+    el("button",{class:"btn pri block",style:"margin-top:12px",onclick:ok},"Valider"),
+    el("button",{class:"btn block",style:"margin-top:8px;background:none",onclick:closeSheet},"Annuler")));
+}
+function copier(m, all){
+  const acc = all.filter(r=>r.statut==="acceptee");
+  const txt = S.clubNom+" – "+m.nom+(m.date?" ("+dFr(m)+")":"")+"\n"+acc.map(r=>`• ${r.nom} (${r.equipe}) : ${accordees(r)} pl.`).join("\n")
+    + "\nTotal : "+plur(acc.reduce((s,r)=>s+accordees(r),0),"place");
+  navigator.clipboard ? navigator.clipboard.writeText(txt).then(()=>toast("Liste copiée"), ()=>toast("Copie impossible")) : toast("Copie impossible");
+}
+
+function bloque(msg){ status(null); $("#view").replaceChildren(el("div",{class:"card",style:"text-align:center"}, el("h2",{},"Accès club"), el("p",{class:"muted"},msg))); }
+
+async function init(){
+  const cfg = window.FIREBASE_CONFIG;
+  if (!window.firebase || !cfg) { status("Configuration manquante.","err"); return; }
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("c") && h.get("k")) { lsSet("places_club", JSON.stringify({c:h.get("c"), k:h.get("k")})); try { history.replaceState(null,"",location.pathname); } catch {} }
+  let acc = null; try { acc = JSON.parse(lsGet("places_club")||"null"); } catch {}
+  if (!acc || !acc.c || !acc.k) { bloque("Ouvre cette page avec le lien ou le QR code envoyé à ton club."); return; }
+  firebase.initializeApp(cfg);
+  const db = firebase.firestore();
+  let cred;
+  try { cred = await firebase.auth().signInAnonymously(); }
+  catch(e){ console.error(e); status("Connexion impossible. Vérifie ton réseau puis recharge la page.","err"); return; }
+  try { await db.doc("places_acces/"+cred.user.uid).set({club:acc.c, cle:acc.k, depuis:Date.now()}); }
+  catch(e){ console.error(e); bloque("Ce lien n'est plus valide. Demande un nouveau lien au TMVH."); return; }
+  S.db = db; S.club = acc.c;
+  try { const c = await db.doc("places_clubs/"+acc.c).get(); S.clubNom = c.exists ? c.data().nom : ""; } catch(e){ console.error(e); }
+  if (!S.clubNom) { bloque("Ce club n'existe plus. Demande un nouveau lien au TMVH."); return; }
+  $("#clubNom").textContent = S.clubNom; document.title = "Places – "+S.clubNom;
+  status(null);
+  db.collection("places_matchs").onSnapshot(snap => { S.matchs = snap.docs.map(d=>({id:d.id, ...d.data()})); scheduleRender(); }, e => console.error(e));
+  db.collection("places_demandes").where("clubId","==",acc.c).onSnapshot(snap => {
+    const avant = S.dem.length;
+    S.dem = snap.docs.map(d=>({id:d.id, ...d.data(), places:+d.data().places||0}));
+    if (avant && S.dem.length > avant && !snap.metadata.hasPendingWrites) toast("Nouvelle demande reçue");
+    scheduleRender();
+  }, e => { console.error(e); bloque("Accès refusé. Demande un nouveau lien au TMVH."); });
+}
+init();
+})();
+</script>
+</body>
+</html>
